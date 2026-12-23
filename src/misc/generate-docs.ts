@@ -11,6 +11,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 //
 // This script rebuilds the usage section in the README.md to be consistent with the action.yml
 
+function isMapping(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function updateUsage(
   actionReference: string,
   actionYamlPath = 'action.yml',
@@ -24,6 +28,9 @@ function updateUsage(
 
   // Load the action.yml
   const actionYaml = yaml.load(fs.readFileSync(actionYamlPath).toString())
+  if (!isMapping(actionYaml) || !isMapping(actionYaml.inputs)) {
+    throw new Error(`Expected an inputs mapping in ${actionYamlPath}`)
+  }
 
   // Load the README
   const originalReadme = fs.readFileSync(readmePath).toString()
@@ -54,6 +61,9 @@ function updateUsage(
   let firstInput = true
   for (const key of Object.keys(inputs)) {
     const input = inputs[key]
+    if (!isMapping(input) || typeof input.description !== 'string') {
+      throw new Error(`Expected a string description for input '${key}'`)
+    }
 
     // Line break between inputs
     if (!firstInput) {
@@ -62,7 +72,7 @@ function updateUsage(
 
     // Constrain the width of the description
     const width = 80
-    let description = (input.description as string)
+    let description = input.description
       .trimRight()
       .replace(/\r\n/g, '\n') // Convert CR to LF
       .replace(/ +/g, ' ') //    Squash consecutive spaces
@@ -99,7 +109,7 @@ function updateUsage(
 
     if (input.default !== undefined) {
       // Append blank line if description had paragraphs
-      if ((input.description as string).trimRight().match(/\n[ ]*\r?\n/)) {
+      if (input.description.trimRight().match(/\n[ ]*\r?\n/)) {
         newReadme.push(`    #`)
       }
 
